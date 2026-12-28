@@ -40,7 +40,7 @@ Unattended-Upgrade::Automatic-Reboot-Time "22:00";
 EOF
 systemctl enable --now docker fail2ban unattended-upgrades
 
-if ! swapon --show | grep -q .; then
+if [[ -z "$(swapon --show)" ]]; then
   fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
