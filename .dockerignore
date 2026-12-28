@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.next
+**/.env*
+**/*.tsbuildinfo
+apps/api/uploads
+apps/api/mail-drop
+apps/api/src/generated
+backups
+infra

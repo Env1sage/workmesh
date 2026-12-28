@@ -1,0 +1,17 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	request_body {
+		max_size 550MB
+	}
+	handle /api/v1/* {
+		reverse_proxy api:4200
+	}
+	handle {
+		reverse_proxy web:3200
+	}
+}

@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - '@swc/core'
+  - esbuild
+  - prisma
+
+# Vite 8's native binary is blocked by Windows Smart App Control on some machines.
+overrides:
+  vite: 7.3.8
+  # Same-major security patches for packages Prisma 7.10.1 pins.
+  effect: 3.22.5
+  mysql2: 3.25.0
+  # Reads incoming email, so its flaws can be reached from outside.
+  domutils: 4.1.0
+
+ignoredOptionalDependencies:
+  - sharp

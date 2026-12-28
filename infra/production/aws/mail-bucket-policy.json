@@ -1,0 +1,10 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LetAmazonSesDeliverMail", "Effect": "Allow", "Principal": { "Service": "ses.amazonaws.com" },
+      "Action": "s3:PutObject", "Resource": "arn:aws:s3:::MAIL-BUCKET/incoming/*",
+      "Condition": { "StringEquals": { "AWS:SourceAccount": "ACCOUNT-NUMBER" } }
+    }
+  ]
+}

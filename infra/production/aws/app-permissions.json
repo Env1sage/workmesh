@@ -1,0 +1,9 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "SetUpMailDomains", "Effect": "Allow", "Action": ["ses:GetEmailIdentity", "ses:CreateEmailIdentity", "ses:PutEmailIdentityMailFromAttributes"], "Resource": "*" },
+    { "Sid": "ListReceivedMail", "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::MAIL-BUCKET" },
+    { "Sid": "CollectReceivedMail", "Effect": "Allow", "Action": ["s3:GetObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::MAIL-BUCKET/incoming/*" },
+    { "Sid": "SetAsideUnreadableMail", "Effect": "Allow", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::MAIL-BUCKET/aside/*" }
+  ]
+}

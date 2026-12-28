@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.next/
+.env
+*.tsbuildinfo
+next-env.d.ts
+apps/api/src/generated/
+apps/api/uploads/
+backups/
+apps/api/mail-drop/
+infra/production/*.env
+infra/production/.env
