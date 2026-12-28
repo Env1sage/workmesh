@@ -1,0 +1,84 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  branch:
+    name: Right branch
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Only develop and hotfix branches may go to main
+        env:
+          HEAD: ${{ github.head_ref }}
+        run: |
+          case "$HEAD" in
+            develop|hotfix/*) echo "$HEAD may go to main." ;;
+            *) echo "::error::$HEAD must go to develop first."; exit 1 ;;
+          esac
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm setup:env
+      - run: pnpm infra:up
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:integration
+      - name: Check the server scripts
+        run: |
+          shellcheck -x -P infra/production infra/production/*.sh
+          infra/production/test-deploy.sh
+
+  whole-app:
+    name: Whole app
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: infra/production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write throwaway settings
+        run: |
+          ./make-env.sh localhost
+          sed -i -e 's|^SMTP_URL=.*|SMTP_URL=smtp://127.0.0.1:1025|' -e 's|^MAIL_FROM=.*|MAIL_FROM=WorkMesh <no-reply@workmesh.test>|' api.env
+      - name: Build it the way the server does
+        run: docker compose build
+      - name: Start it the way the server does
+        run: docker compose up -d --wait --wait-timeout 180
+      - name: Open it over HTTPS
+        run: |
+          curl -fksS --retry 5 --retry-all-errors https://localhost/api/v1/health | grep -q '"ok":true'
+          curl -fksS https://localhost/sign-in | grep -q WorkMesh
+      - name: Show what went wrong
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100

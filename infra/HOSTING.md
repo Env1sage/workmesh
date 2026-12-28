@@ -25,6 +25,7 @@ KeyMesh goes on its own server, never on this one.
 | Someone listens in | HTTPS everywhere, renewed automatically. Browsers refuse plain HTTP after the first visit. |
 | Someone injects a script | The browser runs only scripts that came with the page. Received emails open in a locked frame. |
 | Someone guesses a password | 10 wrong tries for an address, or 50 from one place, stop sign-in for 15 minutes. A new device sends an email warning. |
+| Someone breaks into GitHub | GitHub holds no key to the server. The server only reads code, and only takes versions that are on `main` and marked live. Whoever can merge to `main` can change what runs, so give few people that access and turn on two-step login there. |
 | Someone copies the database | Bank, tax and contact details are encrypted with a key kept outside it. |
 | The server dies or is held to ransom | Encrypted backups every night at 2 am, in another country, kept 30 days. The server cannot erase older versions of them. |
 | A backup turns out to be useless | `restore-test.sh` restores it to a throwaway database and checks every file. |
@@ -38,7 +39,18 @@ Steps marked **you** need your account, card or password.
 1. **You:** create the AWS account with two-step login on the root user. Set a billing alert. Make a separate admin user for daily work.
 2. **You:** in Lightsail, create the server above with your SSH key, attach a static IP, and open only 22, 80 and 443 in its firewall. Limit 22 to your own address if it does not change.
 3. **You:** point `work.cranberrydesign.com` at the static IP with an A record.
-4. Copy the project to the server, best from a private Git repository, into `/opt/workmesh`.
+4. Let the server read the code, and nothing else. On the server:
+
+   ```bash
+   sudo ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519
+   sudo cat /root/.ssh/id_ed25519.pub
+   ```
+
+   **You:** on GitHub, open the repository's Settings, Deploy keys, add that line, and leave write access off. Then:
+
+   ```bash
+   sudo git clone --branch main git@github.com:Env1sage/workmesh.git /opt/workmesh
+   ```
 5. On the server, in `/opt/workmesh/infra/production`:
 
    ```bash
@@ -52,7 +64,8 @@ Steps marked **you** need your account, card or password.
 8. Start it: `sudo docker compose up -d --build --wait`
 9. Move the current data in, as below.
 10. `sudo ./backup.sh`, then `sudo ./restore-test.sh`. It must say PASSED.
-11. Go through the checklist at the end.
+11. Turn on automatic updates: `sudo systemctl enable --now workmesh-deploy.timer`. The server now looks for an approved version every 5 minutes.
+12. Go through the checklist at the end.
 
 ### Amazon email
 
@@ -105,7 +118,7 @@ sudo rm -r /opt/move
 | When | What |
 | --- | --- |
 | Always | An uptime monitor on `https://work.cranberrydesign.com/api/v1/health` |
-| Every update | `sudo ./backup.sh`, get the new code, `sudo docker compose up -d --build --wait` |
+| Every update | Nothing on the server. Merging `develop` into `main` on GitHub starts it, as `CONTRIBUTING.md` explains. The server backs up, updates, and goes back if the new version does not start. To see what happened: `journalctl -u workmesh-deploy` |
 | Every month | `pnpm audit`, then `sudo docker compose build --pull` and start again |
 | Every quarter | `sudo ./restore-test.sh`, and check who still has server and AWS access |
 | After a disaster | New server, steps 4 and 5, put the saved `DATA_KEY` and `RESTIC_PASSWORD` back, then `sudo ./restore-live.sh` |

@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  approved:
+    name: Came through a pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Refuse anything pushed straight to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub can take a few seconds to link the commit to its pull request.
+          for _ in 1 2 3 4 5 6; do
+            head="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == env.GITHUB_SHA) | .head.ref][0] // ""')"
+            [[ -z "$head" ]] || break
+            sleep 5
+          done
+          case "$head" in
+            develop|hotfix/*) echo "Merged from $head." ;;
+            *) echo "::error::This commit did not come from a merged pull request from develop or a hotfix branch, so it will not go live."; exit 1 ;;
+          esac
+
+  checks:
+    name: Checks
+    needs: approved
+    uses: ./.github/workflows/checks.yml
+
+  live:
+    name: Mark as live
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Move the live tag, which the server follows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="repos/$GITHUB_REPOSITORY/git/refs"
+          gh api -X PATCH "$tag/tags/live" -f sha="$GITHUB_SHA" -F force=true --silent 2>/dev/null \
+            || gh api -X POST "$tag" -f ref=refs/tags/live -f sha="$GITHUB_SHA" --silent
+          echo "Version ${GITHUB_SHA::7} is approved. A connected server picks it up within 5 minutes." >> "$GITHUB_STEP_SUMMARY"

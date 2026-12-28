@@ -11,7 +11,7 @@ home="$(getent passwd "$owner" | cut -d: -f6)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get -y upgrade
-apt-get install -y docker.io docker-compose-v2 docker-buildx ufw fail2ban unattended-upgrades curl openssl
+apt-get install -y docker.io docker-compose-v2 docker-buildx ufw fail2ban unattended-upgrades curl openssl git
 
 cat > /etc/ssh/sshd_config.d/00-workmesh.conf <<'EOF'
 PasswordAuthentication no
@@ -40,7 +40,7 @@ Unattended-Upgrade::Automatic-Reboot-Time "22:00";
 EOF
 systemctl enable --now docker fail2ban unattended-upgrades
 
-if ! swapon --show | grep -q .; then
+if [[ -z "$(swapon --show)" ]]; then
   fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
@@ -59,6 +59,23 @@ Description=WorkMesh backup every night
 [Timer]
 OnCalendar=*-*-* 20:30:00 UTC
 Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+cat > /etc/systemd/system/workmesh-deploy.service <<EOF
+[Unit]
+Description=WorkMesh update
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+ExecStart=$PWD/deploy.sh
+EOF
+cat > /etc/systemd/system/workmesh-deploy.timer <<'EOF'
+[Unit]
+Description=WorkMesh looks for an approved version
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
 [Install]
 WantedBy=timers.target
 EOF
