@@ -9,6 +9,8 @@ umask 077
 cat > .env <<EOF
 SITE_ADDRESS=$address
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
+# Optional. A page that warns you when an update fails.
+DEPLOY_PING_URL=
 EOF
 cat > api.env <<EOF
 WEB_ORIGIN=https://$address
