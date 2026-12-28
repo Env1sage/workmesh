@@ -1,4 +1,5 @@
-# Shared by the backup and restore scripts.
+# shellcheck shell=bash disable=SC2034
+# Shared by the backup, restore and update scripts.
 set -euo pipefail
 umask 077
 cd "$(dirname "${BASH_SOURCE[0]}")"
